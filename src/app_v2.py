@@ -377,7 +377,7 @@ def main():
                     if isinstance(clicked,(tuple,list)) and len(clicked)==1: clicked=clicked[0]
                 except TypeError:
                     st.plotly_chart(fig,use_container_width=True); clicked=None
-                node_ids=list(nodes); active=st.selectbox('Inspect graph node',node_ids,index=node_ids.index(clicked) if isinstance(clicked,str) and clicked in nodes else 0,format_func=lambda u:nodes[u][1]+' · '+nodes[u][2],key='inspect_'+selected+'_'+str(clicked))
+                node_ids=list(nodes); active=st.selectbox('Inspect graph node',node_ids,index=node_ids.index(clicked) if isinstance(clicked,str) and clicked in nodes else 0,format_func=lambda u:nodes[u][0]+' · '+nodes[u][1],key='inspect_'+selected+'_'+str(clicked))
                 if nodes[active][1]=='Alignment':
                     st.write({'match':value(g,URIRef(active),AEK.matchType),'identity verified':value(g,URIRef(active),AEK.identityVerified),'fitment verified':value(g,URIRef(active),AEK.fitmentVerified)})
                 else: show(observations(g,active),'graph_node_observations')
