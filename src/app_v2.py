@@ -727,6 +727,43 @@ def main():
                     r = pd.DataFrame()
                     baseline = pd.DataFrame()
 
+                # Explicit empty-result handling: never leave the recommendation tab blank.
+                if r.empty and baseline.empty:
+                    available = t[(t['category'] == season) & (t['size'] == size)].copy()
+                    safety_records = run('safe_low_abrasion', 5.5)
+                    matched_count = available['tyre'].isin(safety_records['tyre']).sum()
+                    if available.empty:
+                        st.warning('No measured abrasion records exist for this season and dimension.')
+                    elif matched_count == 0:
+                        st.warning('No matching tyre safety observations are available. Safety-based Pareto evaluation is unavailable.')
+                    else:
+                        st.warning('No tyres with both measurements satisfy the selected safety constraints.')
+
+                    abrasion_only = available.copy()
+                    if maximum is not None:
+                        abrasion_only = abrasion_only[abrasion_only['abrasion'] <= maximum]
+                    if abrasion_only.empty:
+                        st.info('No abrasion-only records match the selected dimension, season and abrasion cap.')
+                    else:
+                        abrasion_only = abrasion_only.sort_values(['abrasion', 'name']).reset_index(drop=True)
+                        st.subheader('Environmental Abrasion Ranking (Abrasion Only)')
+                        st.info('Measured abrasion only. Safety threshold and weighting are not applied here; no Pareto or fitment recommendation is made.')
+                        render_kpi_grid([
+                            ('Abrasion Records', len(abrasion_only), f'{size} · {season}', 'cyan'),
+                            ('Minimum Abrasion', f'{abrasion_only.abrasion.min():g} mg/km/t', 'Measured abrasion', 'emerald'),
+                            ('Pareto Evaluation', 'Unavailable', 'Insufficient eligible data', 'amber'),
+                        ])
+                        fig_a = px.bar(
+                            abrasion_only.iloc[::-1], x='abrasion', y='name', orientation='h',
+                            title='Measured Tyre Abrasion (Lower Is Better)',
+                            labels={'abrasion': 'Abrasion (mg/km/t)', 'name': 'Tyre Model'},
+                            color_discrete_sequence=[PALETTE['cyan']],
+                            height=max(350, len(abrasion_only) * 28),
+                        )
+                        apply_dark_plotly_theme(fig_a)
+                        st.plotly_chart(fig_a, width='stretch')
+                        show(abrasion_only, 'abrasion_only_ranking')
+
                 if not r.empty or (cap and not baseline.empty):
                     if cap:
                         render_kpi_grid([
@@ -735,8 +772,7 @@ def main():
                             ('Eligible After Cap', len(r), 'Re-normalized pool', 'emerald'),
                             ('Pareto Optimal', int(r.pareto_optimal.sum()) if not r.empty else 0, 'Non-dominated set', 'emerald'),
                         ])
-                    if r.empty:
-                        st.warning('No eligible tyres match both abrasion and safety constraints.')
+                    if r.empty: st.warning('No eligible tyres match both abrasion and safety constraints.')
                     else:
                         if not cap:
                             render_kpi_grid([
